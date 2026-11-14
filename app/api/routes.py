@@ -17,6 +17,7 @@ import asyncio
 import functools
 
 from fastapi import APIRouter, BackgroundTasks, Depends, File, HTTPException, UploadFile, status
+from fastapi.encoders import jsonable_encoder
 from fastapi.responses import JSONResponse
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -29,6 +30,7 @@ from app.api.auth import (
     register_user,
 )
 from app.models.database import (
+    ApplicationTracker,
     Blueprint,
     CareerSimulation,
     MarketSnapshot,
@@ -38,6 +40,9 @@ from app.models.database import (
     User,
 )
 from app.schemas.schemas import (
+    ApplicationTrackerCreate,
+    ApplicationTrackerResponse,
+    ApplicationTrackerUpdate,
     BlueprintRequest,
     BlueprintResponse,
     CareerSimulationRequest,
@@ -108,6 +113,7 @@ blueprint_router = APIRouter(prefix="/blueprint", tags=["Reinvention Blueprint"]
 hiring_pipeline_router = APIRouter(prefix="/hiring-pipeline", tags=["Hiring Pipeline"])
 payment_router = APIRouter(prefix="/payment", tags=["Payments"])
 subscription_router = APIRouter(prefix="/subscription", tags=["Subscription"])
+application_tracker_router = APIRouter(prefix="/applications", tags=["Application Tracker"])
 health_router = APIRouter(tags=["System Health"])
 
 
@@ -361,7 +367,6 @@ async def delete_resume(
         )
 
     await db.delete(resume)
-    await db.commit()
 
 
 @resume_router.get("/{resume_id}", response_model=ResumeUploadResponse)
@@ -524,6 +529,7 @@ async def analyze_rejection_risk(
         )
 
         # Save analysis to database
+        rb = risk_result["risk_breakdown"]
         analysis = RejectionAnalysis(
             user_id=current_user.id,
             resume_id=resume.id,
@@ -534,7 +540,18 @@ async def analyze_rejection_risk(
             skill_gaps=risk_result["skill_gaps"],
             component_scores=[cs.model_dump() for cs in risk_result["component_scores"]],
             explanation=explanation,
+            ats_score=round((1.0 - rb.get("ats_screening", 0.0)) * 100, 2),
+            recruiter_score=round((1.0 - rb.get("recruiter_evaluation", 0.0)) * 100, 2),
+            market_score=round((1.0 - rb.get("market_competitiveness", 0.0)) * 100, 2),
+            grammar_score=round((1.0 - rb.get("spelling_grammar", 0.0)) * 100, 2),
+            formatting_score=round((1.0 - rb.get("formatting_structure", 0.0)) * 100, 2),
+            interview_probability=round(100.0 - risk_result["final_risk_percent"], 2),
+            report_json=jsonable_encoder(risk_result),
         )
+
+        # Update resume fields
+        resume.domain_type = risk_result.get("domain_detected", "Unknown")
+        resume.resume_score = round(100.0 - risk_result["final_risk_percent"], 2)
 
         db.add(analysis)
         await db.flush()
@@ -967,23 +984,10 @@ async def create_payment_order(
         order_data = {
             "amount": amount_paisa,
             "currency": "INR",
-            "receipt": f"order_{current_user.id}_{uuid.uuid4().hex[:8]}",
+            "receipt": f"rcpt_{str(current_user.id)[:8]}_{uuid.uuid4().hex[:8]}",
         }
-        try:
-            razorpay_order = rzp_client.order.create(data=order_data)
-            order_id = razorpay_order["id"]
-            is_mock_flow = False
-        except Exception as rzp_err:
-            if settings.ENVIRONMENT == "development":
-                logger.warning(
-                    "razorpay_order_creation_failed_using_mock_fallback",
-                    error=str(rzp_err),
-                    user_id=current_user.id,
-                )
-                order_id = f"order_mock_{uuid.uuid4().hex[:12]}"
-                is_mock_flow = True
-            else:
-                raise rzp_err
+        razorpay_order = rzp_client.order.create(data=order_data)
+        order_id = razorpay_order["id"]
 
         # Create payment record in database
         payment_service = PaymentService(settings.RAZORPAY_KEY_SECRET)
@@ -999,7 +1003,6 @@ async def create_payment_order(
             "payment_order_created",
             user_id=current_user.id,
             order_id=order_id,
-            is_mock=is_mock_flow,
         )
 
         return PaymentResponse(
@@ -1073,7 +1076,7 @@ async def verify_payment(
                 razorpay_order_id=payment.razorpay_order_id,
                 razorpay_payment_id=request.razorpay_payment_id,
                 signature=request.razorpay_signature,
-                is_dev=(settings.ENVIRONMENT == "development"),
+                is_dev=False,
             )
 
             if success:
@@ -1149,4 +1152,132 @@ async def get_subscription_status(
         hasAccess=has_access,
         featureAccess={},
     )
+
+
+# ═══════════════════════════════════════════════════════════
+# Application Tracker Endpoints
+# ═══════════════════════════════════════════════════════════
+
+@application_tracker_router.post("", response_model=ApplicationTrackerResponse, status_code=status.HTTP_201_CREATED)
+async def create_application(
+    request: ApplicationTrackerCreate,
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    """Track a new job application."""
+    try:
+        app_record = ApplicationTracker(
+            user_id=current_user.id,
+            company_name=request.company_name,
+            role=request.role,
+            status=request.status,
+            rejection_stage=request.rejection_stage,
+        )
+        db.add(app_record)
+        await db.flush()
+        await db.refresh(app_record)
+        return app_record
+    except Exception as e:
+        logger.error("create_application_failed", error=str(e))
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="Failed to track job application.",
+        )
+
+
+@application_tracker_router.get("", response_model=list[ApplicationTrackerResponse])
+async def list_applications(
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    """List all tracked job applications for the current user."""
+    try:
+        result = await db.execute(
+            select(ApplicationTracker)
+            .where(ApplicationTracker.user_id == current_user.id)
+            .order_by(ApplicationTracker.applied_at.desc())
+        )
+        return result.scalars().all()
+    except Exception as e:
+        logger.error("list_applications_failed", error=str(e))
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="Failed to retrieve tracked job applications.",
+        )
+
+
+@application_tracker_router.put("/{application_id}", response_model=ApplicationTrackerResponse)
+async def update_application(
+    application_id: uuid.UUID,
+    request: ApplicationTrackerUpdate,
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    """Update a tracked job application."""
+    try:
+        result = await db.execute(
+            select(ApplicationTracker).where(
+                ApplicationTracker.id == str(application_id),
+                ApplicationTracker.user_id == current_user.id,
+            )
+        )
+        app_record = result.scalar_one_or_none()
+        if not app_record:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail="Application not found.",
+            )
+
+        if request.company_name is not None:
+            app_record.company_name = request.company_name
+        if request.role is not None:
+            app_record.role = request.role
+        if request.status is not None:
+            app_record.status = request.status
+        if request.rejection_stage is not None:
+            app_record.rejection_stage = request.rejection_stage
+
+        await db.flush()
+        await db.refresh(app_record)
+        return app_record
+    except HTTPException:
+        raise
+    except Exception as e:
+        logger.error("update_application_failed", error=str(e))
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="Failed to update job application.",
+        )
+
+
+@application_tracker_router.delete("/{application_id}", status_code=status.HTTP_204_NO_CONTENT)
+async def delete_application(
+    application_id: uuid.UUID,
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    """Remove a tracked job application."""
+    try:
+        result = await db.execute(
+            select(ApplicationTracker).where(
+                ApplicationTracker.id == str(application_id),
+                ApplicationTracker.user_id == current_user.id,
+            )
+        )
+        app_record = result.scalar_one_or_none()
+        if not app_record:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail="Application not found.",
+            )
+
+        await db.delete(app_record)
+    except HTTPException:
+        raise
+    except Exception as e:
+        logger.error("delete_application_failed", error=str(e))
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="Failed to delete job application.",
+        )
 

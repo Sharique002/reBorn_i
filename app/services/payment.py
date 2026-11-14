@@ -12,7 +12,7 @@ from datetime import datetime, timezone
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select
 
-from app.models.database import Payment, User
+from app.models.database import Payment, User, Subscription
 from app.utils.exceptions import PaymentError
 from app.utils.logging import get_logger
 
@@ -190,6 +190,7 @@ class PaymentService:
 
             # Step 5: Update payment record
             payment.razorpay_payment_id = razorpay_payment_id
+            payment.razorpay_signature = signature
             payment.status = "completed"
             payment.updated_at = datetime.now(timezone.utc)
 
@@ -210,8 +211,26 @@ class PaymentService:
             user.subscription_started_at = datetime.now(timezone.utc)
             user.updated_at = datetime.now(timezone.utc)
 
-            # Commit changes
-            await db.commit()
+            # Update or create subscription details
+            sub_res = await db.execute(
+                select(Subscription).where(Subscription.user_id == user_id)
+            )
+            sub_record = sub_res.scalar_one_or_none()
+            if not sub_record:
+                sub_record = Subscription(
+                    user_id=user_id,
+                    plan="pro",
+                    status="active",
+                    payment_status="completed",
+                )
+                db.add(sub_record)
+            else:
+                sub_record.plan = "pro"
+                sub_record.status = "active"
+                sub_record.payment_status = "completed"
+
+            # Flush changes
+            await db.flush()
 
             logger.info(
                 "subscription_upgraded",
@@ -228,7 +247,6 @@ class PaymentService:
                 error=str(e),
                 user_id=user_id,
             )
-            await db.rollback()
             raise PaymentError(f"Failed to upgrade subscription: {str(e)}")
 
     async def get_payment_by_order_id(

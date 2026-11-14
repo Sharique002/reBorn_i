@@ -16,7 +16,7 @@ from sqlalchemy.orm import sessionmaker
 from sqlalchemy import select
 from dotenv import load_dotenv
 
-from app.models.database import Base, User
+from app.models.database import Base, User, Subscription
 from app.api.auth import hash_password
 
 # Load environment variables
@@ -111,6 +111,16 @@ async def seed_database():
                 
                 session.add(new_user)
                 await session.flush()
+
+                subscription = Subscription(
+                    user_id=new_user.id,
+                    plan=user_data.get("subscription_plan", "free"),
+                    status="active",
+                    payment_status="completed",
+                )
+                session.add(subscription)
+                await session.flush()
+
                 print(
                     f"✓ Created user: {user_data['email']} ({user_data['full_name']})"
                 )

@@ -434,3 +434,36 @@ class SubscriptionUpgradeResponse(BaseModel):
     success: bool
     message: str
     subscription_plan: str = "pro"
+
+
+# ═══════════════════════════════════════════════════════════
+# Application Tracker Schemas
+# ═══════════════════════════════════════════════════════════
+
+class ApplicationTrackerCreate(BaseModel):
+    """Schema to create a tracked job application."""
+    company_name: str = Field(..., min_length=1, max_length=255)
+    role: str = Field(..., min_length=1, max_length=255)
+    status: str = Field("applied", max_length=50)  # e.g., applied, interviewing, offered, rejected
+    rejection_stage: Optional[str] = Field(None, max_length=100)  # e.g., resume_screen, phone_screen, technical, behavioral, final, None
+
+
+class ApplicationTrackerUpdate(BaseModel):
+    """Schema to update a tracked job application."""
+    company_name: Optional[str] = Field(None, max_length=255)
+    role: Optional[str] = Field(None, max_length=255)
+    status: Optional[str] = Field(None, max_length=50)
+    rejection_stage: Optional[str] = Field(None, max_length=100)
+
+
+class ApplicationTrackerResponse(BaseModel):
+    """Schema representing a tracked job application."""
+    id: str
+    user_id: str
+    company_name: str
+    role: str
+    status: str
+    rejection_stage: Optional[str] = None
+    applied_at: datetime
+
+    model_config = {"from_attributes": True}

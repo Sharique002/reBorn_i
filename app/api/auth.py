@@ -23,7 +23,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config.settings import get_settings
-from app.models.database import User
+from app.models.database import User, Subscription
 from app.schemas.schemas import TokenResponse, UserCreate, UserResponse
 from app.utils.database import get_db
 from app.utils.exceptions import AuthenticationError, AuthorizationError
@@ -202,7 +202,16 @@ async def register_user(user_data: UserCreate, db: AsyncSession) -> User:
     db.add(user)
     await db.flush()
     await db.refresh(user)
-    await db.commit()
+
+    # Create default subscription
+    subscription = Subscription(
+        user_id=user.id,
+        plan="free",
+        status="active",
+        payment_status="completed",
+    )
+    db.add(subscription)
+    await db.flush()
 
     logger.info("user_registered", user_id=str(user.id))
     return user
@@ -326,7 +335,6 @@ async def google_authenticate(id_token: str, db: AsyncSession) -> tuple[User, bo
             user.full_name = full_name
         await db.flush()
         await db.refresh(user)
-        await db.commit()
     else:
         # Create new user
         user = User(
@@ -340,7 +348,16 @@ async def google_authenticate(id_token: str, db: AsyncSession) -> tuple[User, bo
         db.add(user)
         await db.flush()
         await db.refresh(user)
-        await db.commit()
+
+        # Create default subscription
+        subscription = Subscription(
+            user_id=user.id,
+            plan="free",
+            status="active",
+            payment_status="completed",
+        )
+        db.add(subscription)
+        await db.flush()
         is_new = True
         logger.info("user_registered_google", user_id=str(user.id))
 

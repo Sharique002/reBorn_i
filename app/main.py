@@ -20,6 +20,7 @@ from fastapi.responses import JSONResponse
 
 from app.api.routes import (
     analysis_router,
+    application_tracker_router,
     auth_router,
     blueprint_router,
     health_router,
@@ -143,6 +144,7 @@ def create_app() -> FastAPI:
     app.include_router(hiring_pipeline_router, prefix=prefix)
     app.include_router(payment_router, prefix=prefix)
     app.include_router(subscription_router, prefix=prefix)
+    app.include_router(application_tracker_router, prefix=prefix)
 
     # ── Global Exception Handlers ────────────────────────────
 

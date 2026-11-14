@@ -239,6 +239,60 @@ assert sub_status["plan"] == "pro"
 assert sub_status["hasAccess"] == True
 print(f"Subscription Status: {sub_status}")
 
+# 18. Create Application Tracker Entry
+print("\n--- 18. Create Job Application (Tracker) ---")
+app_payload = {
+    "company_name": "Google",
+    "role": "Backend Engineer",
+    "status": "applied",
+    "rejection_stage": None
+}
+r = requests.post(f"{API_URL}/applications", json=app_payload, headers=headers)
+assert_status(r, 201)
+app_data = r.json()
+app_id = app_data["id"]
+assert app_data["company_name"] == "Google"
+assert app_data["role"] == "Backend Engineer"
+assert app_data["status"] == "applied"
+print(f"Created Application ID: {app_id}")
+
+# 19. List Application Tracker Entries
+print("\n--- 19. List Job Applications (Tracker) ---")
+r = requests.get(f"{API_URL}/applications", headers=headers)
+assert_status(r, 200)
+apps_list = r.json()
+assert len(apps_list) >= 1
+assert any(a["id"] == app_id for a in apps_list)
+print(f"Found created application in list. Total applications: {len(apps_list)}")
+
+# 20. Update Application Tracker Entry
+print("\n--- 20. Update Job Application (Tracker) ---")
+update_payload = {
+    "status": "rejected",
+    "rejection_stage": "resume_screen"
+}
+r = requests.put(f"{API_URL}/applications/{app_id}", json=update_payload, headers=headers)
+assert_status(r, 200)
+updated_data = r.json()
+assert updated_data["status"] == "rejected"
+assert updated_data["rejection_stage"] == "resume_screen"
+print(f"Updated Application Status: {updated_data['status']}, Stage: {updated_data['rejection_stage']}")
+
+# 21. Delete Application Tracker Entry
+print("\n--- 21. Delete Job Application (Tracker) ---")
+r = requests.delete(f"{API_URL}/applications/{app_id}", headers=headers)
+assert_status(r, 204)
+print("Application deleted successfully (Status 204)")
+
+# 22. Verify Deletion
+print("\n--- 22. Verify Deletion (Tracker) ---")
+r = requests.get(f"{API_URL}/applications", headers=headers)
+assert_status(r, 200)
+post_delete_list = r.json()
+assert not any(a["id"] == app_id for a in post_delete_list)
+print("Confirmed application is no longer in the list.")
+
 print("\n" + "=" * 60)
 print("[+] ALL API MODULES TESTED SUCCESSFULLY WITH NO BUGS OR ERRORS!")
 print("=" * 60)
+
