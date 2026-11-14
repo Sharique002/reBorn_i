@@ -42,7 +42,7 @@ class Settings(BaseSettings):
     JWT_ALGORITHM: str = "HS256"
     JWT_ACCESS_TOKEN_EXPIRE_MINUTES: int = 60
     # ── Google OAuth ─────────────────────────────────────
-    GOOGLE_CLIENT_ID: str = ""
+    GOOGLE_CLIENT_ID: str = "1099257070394-0tgfppgcs01o9fjthqg4qj56rf8odrcq.apps.googleusercontent.com"
     GOOGLE_CLIENT_SECRET: str = ""
     # ── OpenAI / LLM ────────────────────────────────────────
     OPENAI_API_KEY: str = ""

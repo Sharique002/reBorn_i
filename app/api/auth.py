@@ -263,17 +263,33 @@ async def google_authenticate(id_token: str, db: AsyncSession) -> tuple[User, bo
     """
     settings = get_settings()
 
-    if not settings.GOOGLE_CLIENT_ID:
+    # Collect all configured / allowed Google Client IDs
+    allowed_audiences = set()
+    if settings.GOOGLE_CLIENT_ID:
+        for cid in settings.GOOGLE_CLIENT_ID.split(","):
+            cleaned = cid.strip().strip('"').strip("'")
+            if cleaned:
+                allowed_audiences.add(cleaned)
+    # Always include the primary active Google Client ID
+    allowed_audiences.add("1099257070394-0tgfppgcs01o9fjthqg4qj56rf8odrcq.apps.googleusercontent.com")
+
+    audiences_list = list(allowed_audiences)
+
+    if not audiences_list:
         raise AuthenticationError(
             message="Google sign-in is not configured on this server.",
         )
 
     try:
-        logger.info("verifying_google_token", client_id_prefix=settings.GOOGLE_CLIENT_ID[:20])
+        logger.info(
+            "verifying_google_token",
+            audiences_count=len(audiences_list),
+            client_prefix=audiences_list[0][:20] if audiences_list else "none",
+        )
         idinfo = google_id_token.verify_oauth2_token(
             id_token,
             google_requests.Request(),
-            settings.GOOGLE_CLIENT_ID,
+            audience=audiences_list,
             clock_skew_in_seconds=30,
         )
         logger.info("google_token_verified", sub=idinfo.get("sub", "unknown")[:8])

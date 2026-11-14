@@ -62,5 +62,21 @@ class TestGoogleAuth(unittest.TestCase):
         print("Existing user link response:", response.status_code, response.json())
         self.assertEqual(response.status_code, 200)
 
+    @patch("app.api.auth.google_id_token.verify_oauth2_token")
+    def test_google_login_dual_audience(self, mock_verify):
+        mock_verify.return_value = {
+            "sub": "mock-google-id-99999",
+            "email": "dual_audience_user@example.com",
+            "name": "Dual Audience User",
+        }
+        response = self.client.post(
+            "/api/v1/auth/google",
+            json={"id_token": "mock-token-xyz"}
+        )
+        self.assertEqual(response.status_code, 200)
+        call_args = mock_verify.call_args
+        audience_passed = call_args.kwargs.get("audience")
+        self.assertIn("1099257070394-0tgfppgcs01o9fjthqg4qj56rf8odrcq.apps.googleusercontent.com", audience_passed)
+
 if __name__ == "__main__":
     unittest.main()
