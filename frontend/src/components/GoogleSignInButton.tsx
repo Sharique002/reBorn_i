@@ -21,8 +21,8 @@ declare global {
   }
 }
 
-// Google Client ID from environment or hardcoded for dev
-const GOOGLE_CLIENT_ID = import.meta.env.VITE_GOOGLE_CLIENT_ID || '253052508803-hh2u37u4udhvjkge92ibh2nbrr75i3ou.apps.googleusercontent.com';
+// Google Client ID from environment or fallback default
+const GOOGLE_CLIENT_ID = import.meta.env.VITE_GOOGLE_CLIENT_ID || '1099257070394-0tgfppgcs01o9fjthqg4qj56rf8odrcq.apps.googleusercontent.com';
 
 interface GoogleSignInButtonProps {
   onError?: (message: string) => void;
@@ -65,8 +65,17 @@ export default function GoogleSignInButton({ onError, className }: GoogleSignInB
   }, []);
 
   useEffect(() => {
-    if (!gsiReady || !buttonRef.current || !GOOGLE_CLIENT_ID || renderedRef.current) {
-      console.warn('[GSI] Not rendering button - gsiReady:', gsiReady, 'buttonRef:', !!buttonRef.current, 'clientId:', !!GOOGLE_CLIENT_ID);
+    return () => {
+      renderedRef.current = false;
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!gsiReady) return; // Silent return while waiting for GSI script to load
+    if (!buttonRef.current || !GOOGLE_CLIENT_ID || (renderedRef.current && buttonRef.current.hasChildNodes())) {
+      if (!renderedRef.current) {
+        console.warn('[GSI] Not rendering button - buttonRef:', !!buttonRef.current, 'clientId:', !!GOOGLE_CLIENT_ID);
+      }
       return;
     }
 

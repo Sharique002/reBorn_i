@@ -35,6 +35,8 @@ crash_log.txt
 
 # Dev database
 *.db
+*.db-shm
+*.db-wal
 
 # Uploaded files
 uploads/

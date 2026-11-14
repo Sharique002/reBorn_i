@@ -381,7 +381,7 @@ Google Sign-In requires registering the client ID in the Google Cloud Console an
    - Select the project associated with your Google Client ID (or create a new project).
 
 2. **Edit OAuth 2.0 Client ID**:
-   - Under **OAuth 2.0 Client IDs**, find your client ID (e.g. `253052508803-hh2u37u4udhvjkge92ibh2nbrr75i3ou.apps.googleusercontent.com`) and click the **Pencil icon** to edit.
+   - Under **OAuth 2.0 Client IDs**, find your client ID (e.g. `1099257070394-0tgfppgcs01o9fjthqg4qj56rf8odrcq.apps.googleusercontent.com`) and click the **Pencil icon** to edit.
 
 3. **Configure Authorized JavaScript Origins**:
    - Scroll down to the **Authorized JavaScript origins** section.

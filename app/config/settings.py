@@ -6,7 +6,7 @@ Secrets MUST be provided via env vars or .env file — never hardcoded.
 """
 
 from functools import lru_cache
-from typing import Optional
+from typing import Any, Optional
 
 from pydantic import Field, field_validator
 from pydantic_settings import BaseSettings
@@ -43,6 +43,7 @@ class Settings(BaseSettings):
     JWT_ACCESS_TOKEN_EXPIRE_MINUTES: int = 60
     # ── Google OAuth ─────────────────────────────────────
     GOOGLE_CLIENT_ID: str = ""
+    GOOGLE_CLIENT_SECRET: str = ""
     # ── OpenAI / LLM ────────────────────────────────────────
     OPENAI_API_KEY: str = ""
     OPENAI_MODEL: str = "gpt-4o"
@@ -74,6 +75,16 @@ class Settings(BaseSettings):
     RAZORPAY_KEY_ID: str = ""
     RAZORPAY_KEY_SECRET: str = ""
 
+    @field_validator("DEBUG", mode="before")
+    @classmethod
+    def validate_debug(cls, v: Any) -> bool:
+        if isinstance(v, str):
+            val_lower = v.lower()
+            if val_lower in {"true", "1", "yes", "on", "debug", "development", "dev"}:
+                return True
+            return False
+        return bool(v)
+
     @field_validator("DATABASE_URL")
     @classmethod
     def validate_database_url(cls, v: str) -> str:
@@ -92,6 +103,13 @@ class Settings(BaseSettings):
         if upper not in valid:
             raise ValueError(f"LOG_LEVEL must be one of {valid}")
         return upper
+
+    @field_validator("GOOGLE_CLIENT_ID", "GOOGLE_CLIENT_SECRET", mode="before")
+    @classmethod
+    def clean_google_oauth(cls, v: Any) -> str:
+        if isinstance(v, str):
+            return v.strip().strip('"').strip("'")
+        return "" if v is None else str(v)
 
     @field_validator("ENVIRONMENT")
     @classmethod
