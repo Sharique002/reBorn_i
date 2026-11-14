@@ -372,33 +372,38 @@ The frontend will run at `http://localhost:5173`.
 
 ## Google OAuth Setup
 
-Google Sign-In requires registering the client ID in the Google Cloud Console and adding your deployment and development URLs to the **Authorized JavaScript Origins** list. If this is not configured, clicking the Google login button will show **Error 400: origin_mismatch**.
+Google Sign-In is configured using **Google Identity Services (GSI)** and server-side token verification with `google-auth`.
 
 ### Step-by-Step Configuration
 
 1. **Access Google Cloud Console**:
    - Open the [Google Cloud Console Credentials Page](https://console.cloud.google.com/apis/credentials).
-   - Select the project associated with your Google Client ID (or create a new project).
+   - Select the project: `reborni-514720`.
 
-2. **Edit OAuth 2.0 Client ID**:
-   - Under **OAuth 2.0 Client IDs**, find your client ID (e.g. `1099257070394-0tgfppgcs01o9fjthqg4qj56rf8odrcq.apps.googleusercontent.com`) and click the **Pencil icon** to edit.
+2. **Publish OAuth Consent Screen (Audience)**:
+   - Navigate to **Google Auth Platform > Audience** (or *OAuth consent screen*).
+   - Ensure **Publishing status** is set to **In production** and **User type** is set to **External**.
+   - *(When in "Testing" mode, OAuth access is restricted only to explicitly listed test users. "In production" allows any public Google user to sign in and register).*
 
-3. **Configure Authorized JavaScript Origins**:
-   - Scroll down to the **Authorized JavaScript origins** section.
-   - Add the following exact origins (no trailing slashes):
-     - `http://localhost:5173` (for local frontend development)
-     - `http://localhost:5174` (fallback local port)
-     - `https://re-born-i.vercel.app` (your production frontend deployment)
-     - *(Optional)* Any custom domains or Vercel preview domain URLs.
+3. **Configure OAuth 2.0 Client ID**:
+   - Under **OAuth 2.0 Client IDs**, select your Web application client ID and click the **Pencil icon** to edit.
+   - Under **Authorized JavaScript origins**, add:
+     - `https://re-born-i.vercel.app` (production frontend)
+     - `http://localhost:5173` (local Vite frontend)
+     - `http://localhost:5174` (fallback local frontend)
+     - `http://localhost:8000` (local backend origin)
+   - Under **Authorized redirect URIs**, add:
+     - `https://re-born-i.vercel.app`
+     - `http://localhost:5173`
 
 4. **Save and Propagate**:
-   - Click **Save** at the bottom of the page.
-   - **Crucial**: Google's servers take about 5–10 minutes to propagate credentials. After updating, perform a hard refresh (`Ctrl + F5` or `Cmd + Shift + R`) on the web app before trying to sign in.
+   - Click **Save** at the bottom of the credentials page.
+   - **Crucial**: Google's servers take about 5–10 minutes to propagate credentials globally. After updating, perform a hard refresh (`Ctrl + F5` or `Cmd + Shift + R`) on the web app before testing.
 
-5. **Production Deployment variables**:
-   - Ensure you define the environment variables in your deployment dashboards:
-     - On **Vercel** (Frontend): Add `VITE_GOOGLE_CLIENT_ID = <your_client_id>`
-     - On **Render** (Backend): Add `GOOGLE_CLIENT_ID = <your_client_id>`
+5. **Production Deployment Variables**:
+   - Ensure environment variables are set in your deployment dashboards:
+     - On **Vercel** (Frontend): `VITE_GOOGLE_CLIENT_ID = <your_google_client_id>`
+     - On **Render** (Backend): `GOOGLE_CLIENT_ID = <your_google_client_id>` and `GOOGLE_CLIENT_SECRET = <your_google_client_secret>`
 
 ---
 
