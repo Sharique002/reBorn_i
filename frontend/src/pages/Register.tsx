@@ -169,6 +169,12 @@ export default function Register() {
             Already have an account?{' '}
             <Link to="/login" className="text-warm-600 hover:text-warm-500 font-bold">Sign in</Link>
           </p>
+
+          <div className="mt-8 pt-4 border-t border-warm-200/60 flex items-center justify-center gap-4 text-xs text-dusk">
+            <Link to="/privacy" className="hover:text-warm-600 transition">Privacy Policy</Link>
+            <span>•</span>
+            <Link to="/term" className="hover:text-warm-600 transition">Terms of Service</Link>
+          </div>
         </motion.div>
       </div>
     </div>

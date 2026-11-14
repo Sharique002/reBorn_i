@@ -664,7 +664,14 @@ export default function LandingPage() {
                     <Flower2 className="w-4 h-4" style={{ color: '#F5A623' }} />
                     <span className="font-black" style={{ color: 'var(--text)' }}>reBorn_i</span>
                 </div>
-                <p className="text-sm">Career reinvention powered by AI ·· Zero BS</p>
+                <p className="text-sm mb-4">Career reinvention powered by AI ·· Zero BS</p>
+                <div className="flex items-center justify-center gap-6 text-xs text-dusk font-medium">
+                    <Link to="/privacy" className="hover:text-warm-600 transition">Privacy Policy</Link>
+                    <span>•</span>
+                    <Link to="/term" className="hover:text-warm-600 transition">Terms of Service</Link>
+                    <span>•</span>
+                    <a href="mailto:stargroupssk@gmail.com" className="hover:text-warm-600 transition">Contact Support</a>
+                </div>
             </footer>
         </div>
     );

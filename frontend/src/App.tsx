@@ -30,6 +30,8 @@ const ResumeTracker = lazy(() => import('./pages/ResumeTracker'));
 const ApplicationTracker = lazy(() => import('./pages/ApplicationTracker'));
 const ActionPlan = lazy(() => import('./pages/ActionPlan'));
 const PricingPage = lazy(() => import('./modules/subscription/pages/PricingPage'));
+const PrivacyPolicy = lazy(() => import('./pages/PrivacyPolicy'));
+const TermsOfService = lazy(() => import('./pages/TermsOfService'));
 
 export default function App() {
   return (
@@ -46,6 +48,9 @@ export default function App() {
               <Route path="/" element={<LandingPage />} />
               <Route path="/login" element={<Login />} />
               <Route path="/register" element={<Register />} />
+              <Route path="/privacy" element={<PrivacyPolicy />} />
+              <Route path="/term" element={<TermsOfService />} />
+              <Route path="/terms" element={<TermsOfService />} />
 
               {/* Protected routes */}
               <Route
