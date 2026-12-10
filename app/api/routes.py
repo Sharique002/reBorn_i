@@ -160,7 +160,7 @@ async def register(user_data: UserCreate, db: AsyncSession = Depends(get_db)):
         logger.error("registration_failed", error=str(e), traceback=traceback.format_exc())
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Registration failed: {str(e)}",
+            detail="Registration failed. Please try again.",
         )
 
 
@@ -187,7 +187,7 @@ async def login(credentials: UserLogin, db: AsyncSession = Depends(get_db)):
         logger.error("login_failed", error=str(e), traceback=traceback.format_exc())
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Login failed: {str(e)}",
+            detail="Login failed. Please try again.",
         )
 
 
