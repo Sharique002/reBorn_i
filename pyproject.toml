@@ -1,0 +1,48 @@
+[build-system]
+requires = ["setuptools>=68.0", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "reborn_i"
+version = "1.0.0"
+description = "Not a Resume Helper. From Rejection to Reinvention. AI-powered career reinvention platform."
+readme = "README.md"
+requires-python = ">=3.10"
+authors = [
+    { name = "Sharique", email = "shariquehussain03@gmail.com" },
+]
+keywords = [
+    "fastapi",
+    "career-analytics",
+    "rejection-risk",
+    "resume-parser",
+    "hiring-pipeline",
+    "sqlalchemy",
+    "react",
+]
+classifiers = [
+    "Framework :: FastAPI",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Topic :: Software Development :: Libraries :: Application Frameworks",
+]
+
+[project.urls]
+Homepage = "https://re-born-i.vercel.app"
+Repository = "https://github.com/Sharique002/reBorn_i"
+
+[tool.setuptools.packages.find]
+include = ["app*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+python_files = ["test_*.py"]
+python_classes = ["Test*"]
+python_functions = ["test_*"]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+filterwarnings = [
+    "ignore::DeprecationWarning:PyPDF2",
+]
