@@ -26,22 +26,37 @@ Upload your resume, paste a job description, and get:
 
 ## Table of Contents
 
-1. [Architecture Overview](#architecture-overview)
-2. [Tech Stack](#tech-stack)
-3. [Core Modules](#core-modules)
-4. [Rejection Risk Engine — Deep Dive](#rejection-risk-engine--deep-dive)
-5. [Database & Optimizations](#database--optimizations)
-6. [Payment Gateway & Dev Bypass Flow](#payment-gateway--dev-bypass-flow)
-7. [Systematic E2E Testing & Verification](#systematic-e2e-testing--verification)
-8. [Project Structure](#project-structure)
-9. [Quick Start](#quick-start)
-10. [Environment Variables](#environment-variables)
-11. [API Documentation](#api-documentation)
-12. [Frontend Pages](#frontend-pages)
-13. [Deployment](#deployment)
-14. [Security](#security)
-15. [Design Principles](#design-principles)
-16. [License](#license)
+1. [Documentation Index](#documentation-index)
+2. [Architecture Overview](#architecture-overview)
+3. [Tech Stack](#tech-stack)
+4. [Core Modules](#core-modules)
+5. [Rejection Risk Engine — Deep Dive](#rejection-risk-engine--deep-dive)
+6. [Database & Optimizations](#database--optimizations)
+7. [Payment Gateway & Subscription Flow](#payment-gateway--subscription-flow)
+8. [Testing & Verification](#testing--verification)
+9. [Project Structure](#project-structure)
+10. [Quick Start](#quick-start)
+11. [Environment Variables](#environment-variables)
+12. [Google OAuth Setup](#google-oauth-setup)
+13. [API Documentation](#api-documentation)
+14. [Frontend Pages](#frontend-pages)
+15. [Deployment](#deployment)
+16. [Security Guidelines](#security-guidelines)
+17. [Design Principles](#design-principles)
+18. [License](#license)
+
+---
+
+## Documentation Index
+
+Comprehensive project documentation lives under `docs/`:
+
+- [System Architecture & Data Flows](docs/ARCHITECTURE.md)
+- [Backend Services, Scoring Weights & Prompts](docs/BACKEND_MODULES.md)
+- [REST API Reference](docs/API_REFERENCE.md)
+- [Database Schema & Alembic Migrations](docs/DATABASE_SCHEMA.md)
+- [Frontend Architecture & UI Guide](docs/FRONTEND_GUIDE.md)
+- [Deployment, Google OAuth & Security](docs/DEPLOYMENT_AND_SECURITY.md)
 
 ---
 
@@ -55,7 +70,7 @@ Upload your resume, paste a job description, and get:
 ├─────────────────────────────────────────────────────────────────────┤
 │                     API Gateway (FastAPI async)                      │
 │  /auth · /resume · /analysis · /market · /simulation · /blueprint   │
-│  /hiring-pipeline · /payment · /subscription · /health              │
+│  /hiring-pipeline · /payment · /subscription · /applications · /health │
 │  Deployed on: Render (https://reborn-i-bxz3.onrender.com)          │
 ├─────────────────────────────────────────────────────────────────────┤
 │                        Service Layer                                │
@@ -115,14 +130,14 @@ Upload your resume, paste a job description, and get:
 
 ## Core Modules
 
-### Module A — Resume Processor ([resume_processor.py](file:///D:/files/OneDrive/Desktop/reBorn_i/app/services/resume_processor.py))
+### Module A — Resume Processor ([resume_processor.py](app/services/resume_processor.py))
 - Dual-strategy PDF extraction (pdfplumber primary, PyPDF2 fallback)
 - Skill extraction via keyword matching against 100+ known skills
-- Experience year detection and level estimation (intern → c-level)
+- Experience year detection and level estimation (intern → lead)
 - Section extraction (education, experience, skills, projects, certifications)
 - Contact information extraction (email, phone, LinkedIn)
 
-### Module B — Universal Rejection Risk Engine ([rejection_engine.py](file:///D:/files/OneDrive/Desktop/reBorn_i/app/services/rejection_engine.py))
+### Module B — Universal Rejection Risk Engine ([rejection_engine.py](app/services/rejection_engine.py))
 - **Domain-aware** 5-layer deterministic risk scoring
 - Auto-detects **Tech** vs **Non-Tech** domain using keyword clusters (50%), role title heuristics (30%), skill analysis (20%)
 - Applies domain-specific scoring model (`TECH_MODEL` or `NON_TECH_MODEL`)
@@ -130,32 +145,32 @@ Upload your resume, paste a job description, and get:
 - Risk classification: 0–30% Low, 30–50% Moderate, 50–70% High, 70–100% Critical
 - LLM used **only** for post-scoring explanation
 
-### Module C — Market Radar ([market_radar.py](file:///D:/files/OneDrive/Desktop/reBorn_i/app/services/market_radar.py))
-- Skill frequency analysis across job market dataset (20 listings)
+### Module C — Market Radar ([market_radar.py](app/services/market_radar.py))
+- Skill frequency analysis across job market dataset (`data/job_market_dataset.json`, 20 listings)
 - Demand index with growth trend weighting
 - Future-proof scoring (cross-industry transferability)
 - Module-level caching with configurable refresh interval
 
-### Module D — Career Simulation ([career_simulation.py](file:///D:/files/OneDrive/Desktop/reBorn_i/app/services/career_simulation.py))
+### Module D — Career Simulation ([career_simulation.py](app/services/career_simulation.py))
 - Before/after comparison via copy-based skill modification
-- Computes `risk_delta` = before.risk − after.risk
+- Computes `risk_delta` = after.risk − before.risk (negative indicates improvement)
 - **Guarantees original resume data is never mutated**
 
-### Module E — Blueprint Generator ([blueprint_generator.py](file:///D:/files/OneDrive/Desktop/reBorn_i/app/services/blueprint_generator.py))
+### Module E — Blueprint Generator ([blueprint_generator.py](app/services/blueprint_generator.py))
 - LLM-powered 30-day and 90-day action plans
-- Pydantic schema validation of LLM responses
+- Pydantic schema validation of LLM responses (`Blueprint30Response` / `Blueprint90Response`)
 - Template-based fallback when LLM is unavailable
 
-### Module F — Hiring Pipeline Simulator ([hiring_pipeline.py](file:///D:/files/OneDrive/Desktop/reBorn_i/app/services/hiring_pipeline.py))
-- Sequential stage-wise survival probability (ATS → Recruiter → Market → Interview)
+### Module F — Hiring Pipeline Simulator ([hiring_pipeline.py](app/services/hiring_pipeline.py))
+- Sequential stage-wise survival probability (ATS → Recruiter → Market)
 - Multiplicative compounding model
 - Bottleneck detection with stage-specific diagnosis
 - Behavioral guidance tiers based on final probability
 
-### Module G — Payment Service ([payment.py](file:///D:/files/OneDrive/Desktop/reBorn_i/app/services/payment.py))
-- Razorpay integration with HMAC-SHA256 signature verification
+### Module G — Payment Service ([payment.py](app/services/payment.py))
+- Razorpay integration with constant-time HMAC-SHA256 signature verification
 - Idempotent payment processing with amount validation (₹9 / 900 paise)
-- Subscription upgrade (free → pro) with audit trail and developer bypass fallback
+- Subscription upgrade (free → pro) synchronized across `users` and `subscriptions` tables
 
 ---
 
@@ -201,47 +216,32 @@ def set_sqlite_pragma(dbapi_connection, connection_record):
 
 ---
 
-## Payment Gateway & Dev Bypass Flow
+## Payment Gateway & Subscription Flow
 
-The premium subscription upgrade is verified securely. In development settings (`ENVIRONMENT=development`), creators can bypass active billing credentials securely:
-1. When generating a payment order, if Razorpay credentials are invalid or unavailable, the system automatically falls back to generating a mock order prefixed with `order_mock_`.
-2. When verifying payments, if the order ID contains the `order_mock_` prefix, the signature verification check is bypassed, activating the **PRO** plan status instantly.
-3. This ensures developers can test payment screens and features seamlessly without running active credit/debit charges.
+The premium subscription upgrade (₹9 / `900` paisa INR) is verified through Razorpay and tracked in both `payments` and `subscriptions`:
+1. `POST /api/v1/payment/create-order` creates a Razorpay order via `razorpay.Client` and persists a `pending` `Payment` row.
+2. `POST /api/v1/payment/verify` invokes `PaymentService.verify_and_upgrade_subscription()`, checking the HMAC-SHA256 signature (`hmac.compare_digest`), verifying `amount == 900.0`, ensuring idempotency, and atomically promoting both `User.subscription_plan` and `Subscription.plan` to `"pro"`.
+3. When `is_dev=True` is passed explicitly in unit/dev test harnesses for `order_mock_` orders, signature verification can be bypassed cleanly without modifying production route checks.
 
 ---
 
-## Systematic E2E Testing & Verification
+## Testing & Verification
 
-A dedicated verification test suite is available at `scratch/test_all_modules.py`. This script registers a fresh user, logs in, uploads a synthetic resume PDF, runs analyses, triggers what-if simulations, refreshes market data, and completes the upgraded billing bypass flow to verify everything behaves correctly.
-
-### Running Verification Tests:
-Ensure your backend server is running locally (`http://localhost:8000`), then execute:
-
+### Automated Unit & API Test Suite (`pytest`)
+All deterministic services, security validators, settings, and FastAPI endpoints are covered under `tests/`:
 ```bash
-# Activate the virtual environment
-.venv\Scripts\activate
+.venv\Scripts\activate        # Windows
+pytest tests/ -v
+```
+- `tests/test_security_and_config.py` — input sanitization, prompt injection patterns, settings validators, weight invariants, and keyword embedding fallback
+- `tests/test_core_engines.py` — domain detection, rejection scoring determinism, hiring pipeline compounding, career simulation immutability, market radar, and blueprint fallbacks
+- `tests/test_api_routes.py` — FastAPI endpoint integration tests using an isolated temporary SQLite DB
 
-# Run the test execution
+### Live E2E Verification Script (`scratch/test_all_modules.py`)
+To exercise a running local server (`http://localhost:8000`) end-to-end:
+```bash
 python scratch/test_all_modules.py
 ```
-
-### Verification Flow Checklist:
-- [x] Backend Health Check
-- [x] Clean User Registration
-- [x] JWT Token Login Flow
-- [x] Get Active User Profile
-- [x] Dual-strategy PDF Resume Upload
-- [x] Retrieve Extracted Resumes List
-- [x] 5-Layer Deterministic Risk Scoring
-- [x] List Rejection Analyses History
-- [x] Custom Market Radar Analysis
-- [x] Asynchronous Market Radar Refreshing
-- [x] Career What-If Simulation (Data Immutability check)
-- [x] 30/90-Day Reinvention Blueprint Generation
-- [x] Hiring Pipeline Stage Probability Compounding
-- [x] Razorpay Payment Order Mock Generation
-- [x] Signature-Bypassed Verification Handler
-- [x] Verify Subscription Promotion Status (Upgrade from FREE to PRO)
 
 ---
 
@@ -249,53 +249,74 @@ python scratch/test_all_modules.py
 
 ```
 reBorn_i/
+├── alembic/
+│   ├── env.py                      # Async Alembic migration environment
+│   ├── script.py.mako              # Migration template
+│   └── versions/                   # Initial schema migration (9 tables)
 ├── app/
 │   ├── __init__.py                 # Package init, __version__
-│   ├── main.py                     # FastAPI app factory, middleware, exception mapping
+│   ├── main.py                     # FastAPI app factory, CORS, exception mapping
 │   ├── api/
 │   │   ├── auth.py                 # JWT auth, Google OAuth, password hashing
-│   │   └── routes.py               # API route gateways & Subscription controller
+│   │   └── routes.py               # 11 APIRouters & subscription/tracker endpoints
 │   ├── config/
-│   │   ├── settings.py             # Pydantic BaseSettings (env configs)
+│   │   ├── settings.py             # Pydantic BaseSettings (env configs & validators)
 │   │   ├── scoring_weights.py      # Frozen dataclass scoring configs
-│   │   └── prompt_templates.py     # Version-controlled LLM templates
+│   │   └── prompt_templates.py     # Version-controlled LLM templates (v1.0.0)
 │   ├── models/
-│   │   └── database.py             # SQLAlchemy ORM schemas
+│   │   └── database.py             # 9 SQLAlchemy ORM models + compat synonyms
 │   ├── schemas/
-│   │   └── schemas.py              # Pydantic validation request/response formats
+│   │   └── schemas.py              # Pydantic validation request/response schemas
 │   ├── services/
-│   │   ├── resume_processor.py     # Module A — PDF parsing
-│   │   ├── rejection_engine.py     # Module B — Risk metrics scoring
+│   │   ├── resume_processor.py     # Module A — PDF parsing & skill extraction
+│   │   ├── rejection_engine.py     # Module B — 5-layer domain-aware scoring
 │   │   ├── market_radar.py         # Module C — Market demand analytics
-│   │   ├── career_simulation.py    # Module D — What-if simulator
-│   │   ├── blueprint_generator.py  # Module E — Plan generation
-│   │   ├── hiring_pipeline.py      # Module F — Compounding survival
-│   │   └── payment.py              # Module G — Razorpay payment management
+│   │   ├── career_simulation.py    # Module D — Immutable what-if simulator
+│   │   ├── blueprint_generator.py  # Module E — 30/90-day plan generation
+│   │   ├── hiring_pipeline.py      # Module F — Multiplicative survival math
+│   │   └── payment.py              # Module G — Razorpay verification & upgrade
 │   └── utils/
-│       ├── database.py             # Async connection engine & WAL event listeners
-│       ├── embeddings.py           # OpenAI embeddings & TF-IDF backup
-│       ├── exceptions.py           # 12-class exception definition
-│       ├── llm_client.py           # Async OpenAI API client
-│       ├── logging.py              # Structlog config
-│       └── security.py             # Input checking & Injection prevention
+│       ├── database.py             # Async SQLAlchemy engine & SQLite WAL hooks
+│       ├── embeddings.py           # OpenAI embeddings & TF-IDF keyword fallback
+│       ├── exceptions.py           # Typed ReBornBaseError hierarchy (14 classes)
+│       ├── llm_client.py           # Async OpenAI client with tenacity retries
+│       ├── logging.py              # Structlog config with PII redaction
+│       └── security.py             # Injection detection & PDF upload validation
+├── data/
+│   └── job_market_dataset.json     # Curated 20-role job market dataset
+├── docs/
+│   ├── ARCHITECTURE.md             # 3-tier architecture, flows, error mapping
+│   ├── API_REFERENCE.md            # Complete endpoint reference
+│   ├── BACKEND_MODULES.md          # Service formulas, weights & utilities
+│   ├── DATABASE_SCHEMA.md          # ORM models, ER diagram & migrations
+│   ├── DEPLOYMENT_AND_SECURITY.md  # Render, Vercel, OAuth & security controls
+│   ├── FRONTEND_GUIDE.md           # React pages, state & routing guide
+│   └── screenshots/                # UI preview screenshots
 ├── frontend/
 │   ├── src/
-│   │   ├── App.tsx                 # Protected navigation routes setup
-│   │   ├── api/client.ts           # Axios client configured with JWT interceptors
-│   │   ├── context/
-│   │   │   ├── AuthContext.tsx      # Auth session provider
-│   │   │   └── SubscriptionContext.tsx  # Global billing status provider
-│   │   ├── components/             # Reusable UI cards, celebration triggers, modal dialogs
-│   │   ├── pages/                  # Landing page, dashboard, upload, and analytics tabs
-│   │   └── types/index.ts          # Front-end TypeScript data types
-│   ├── package.json                # JS dependency registry
-│   ├── vite.config.ts              # Vite asset pipelines
-│   └── tailwind.config.js          # Tailwind custom theme styles
-├── scratch/
-│   ├── test_all_modules.py         # Systematic E2E API Verification suite
-│   └── test_pdf_parsing.py         # PDF text extractor validator
-├── requirements.txt                # Back-end dependencies manifest
-└── .env.example                    # Template backend configuration
+│   │   ├── App.tsx                 # Public & SubscriptionGuard-protected routes
+│   │   ├── api/client.ts           # Typed Axios client with JWT interceptors
+│   │   ├── components/             # Layout, Sidebar, GoogleSignInButton, ScoreGauge, etc.
+│   │   ├── context/                # AuthContext & SubscriptionContext
+│   │   ├── modules/subscription/   # Zustand store, PaywallOverlay, PricingPage, guards
+│   │   ├── pages/                  # Landing, Auth, Dashboard, Analytics & Legal pages
+│   │   └── types/index.ts          # TypeScript API models
+│   ├── index.html                  # Vite entry & Google GSI script
+│   ├── package.json                # Frontend dependencies
+│   ├── tailwind.config.js          # Warm Storybook Tailwind theme
+│   ├── vercel.json                 # Vercel API rewrite & SPA fallback
+│   └── vite.config.ts              # Vite proxy & manual chunk splitting
+├── tests/                          # Automated pytest unit & API integration tests
+├── scratch/                        # Local diagnostics & E2E verification scripts
+├── alembic.ini                     # Alembic CLI configuration
+├── main.py                         # Uvicorn root entry point for Render
+├── pyproject.toml                  # Project metadata & pytest configuration
+├── render.yaml                     # Render web service & PostgreSQL blueprint
+├── requirements.txt                # Production Python dependencies
+├── runtime.txt                     # Python 3.10.12 runtime pin
+├── seed_test_users.py              # Local test user & subscription seeder
+├── .env.example                    # Backend environment variable template
+└── .env.render                     # Render environment reference template
 ```
 
 ---
@@ -409,25 +430,39 @@ Google Sign-In is configured using **Google Identity Services (GSI)** and server
 
 ## API Documentation
 
-All API endpoints are versioned under `/api/v1`. Detailed Swagger documentation can be viewed interactively at `/docs`.
+All API endpoints are versioned under `/api/v1` (plus root probes `/` and `/health`). Detailed Swagger documentation is served at `/docs` outside production, and the full schema specification is documented in [docs/API_REFERENCE.md](docs/API_REFERENCE.md).
 
-### Authentication
-- `POST /auth/register` — Sign up new account
-- `POST /auth/login` — Sign in and retrieve auth tokens
-- `POST /auth/google` — Sign in securely via Google OAuth
-- `GET /auth/me` — Read currently authenticated profile details
+### Authentication & Health
+- `GET /`, `GET /health`, `GET /api/v1/health` — System connectivity & database health probes
+- `POST /api/v1/auth/register` — Sign up new account and initialize free subscription
+- `POST /api/v1/auth/login` — Sign in and retrieve JWT bearer token
+- `POST /api/v1/auth/google` — Sign in / sign up via Google Identity Services ID token
+- `GET /api/v1/auth/me` — Read authenticated user profile
 
-### Resumes & Analyses
-- `POST /resume/upload` — Parse and index PDF resume files
-- `GET /resume/list` — Show all uploaded resumes
-- `POST /analysis/rejection-risk` — Run 5-layer deterministic risk evaluation
-- `POST /simulation/simulate` — Career what-if scenario evaluation
-- `POST /blueprint/generate` — Generate action blueprints
+### Resumes, Analytics & Planning
+- `POST /api/v1/resume/upload`, `GET /api/v1/resume/list`, `GET /api/v1/resume/{resume_id}`, `DELETE /api/v1/resume/{resume_id}`
+- `POST /api/v1/analysis/rejection-risk`, `GET /api/v1/analysis/list`
+- `GET /api/v1/market/radar`, `POST /api/v1/market/radar/refresh`
+- `POST /api/v1/simulation/simulate`
+- `POST /api/v1/blueprint/generate`, `GET /api/v1/blueprint/{blueprint_id}`
+- `POST /api/v1/hiring-pipeline/simulate`
+- `POST /api/v1/applications`, `GET /api/v1/applications`, `PUT /api/v1/applications/{application_id}`, `DELETE /api/v1/applications/{application_id}`
 
 ### Subscription & Payments
-- `POST /payment/create-order` — Construct payment order (₹9 / 900 paise)
-- `POST /payment/verify` — Check order transaction verification details
-- `GET /subscription/status` — Get user's verified subscription plan status
+- `POST /api/v1/payment/create-order` — Create Razorpay payment order (₹9 / 900 paise)
+- `POST /api/v1/payment/verify` — Verify Razorpay HMAC signature and upgrade to `pro`
+- `GET /api/v1/subscription/status` — Authoritative database subscription plan & usage count
+
+---
+
+## Frontend Pages
+
+The React SPA (`frontend/`) provides public onboarding/legal pages and 14 protected workspace views (see [docs/FRONTEND_GUIDE.md](docs/FRONTEND_GUIDE.md) for complete route and component details):
+
+- **Public Routes:** `/` (`LandingPage`), `/login` (`Login`), `/register` (`Register`), `/privacy` (`PrivacyPolicy`), `/term` & `/terms` (`TermsOfService`)
+- **Core & Profile:** `/dashboard` (`Dashboard`), `/profile` (`UserProfile`), `/pricing` (`PricingPage`), `/resume` (`ResumeUpload`)
+- **Analytics & Growth:** `/pipeline` (`HiringPipeline`), `/analysis` (`RejectionAnalysis`), `/simulation` (`CareerSimulation`), `/pivot` (`CareerPivot`), `/interview` (`InterviewReadiness`), `/tracker` (`ResumeTracker`), `/market` (`MarketRadar`)
+- **Planning:** `/applications` (`ApplicationTracker`), `/action-plan` (`ActionPlan`), `/blueprint` (`Blueprint`)
 
 ---
 
